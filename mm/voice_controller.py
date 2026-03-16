@@ -74,11 +74,40 @@ class VoiceController:
                 best_length = len(phrase)
                 # If command needs a number, extract it
                 if fn_name == "ppt_goto_slide":
-                    words = text.split()
-                    for w in words:
-                        if w.isdigit():
-                            return fn_name, int(w)
+                    slide_number = self._extract_slide_number(text)
+                    if slide_number is not None:
+                        return fn_name, slide_number
         return best_match, None
+
+    def _extract_slide_number(self, text):
+        """Extract a slide number from digits or simple number words."""
+        words = text.lower().split()
+
+        for w in words:
+            if w.isdigit():
+                return int(w)
+
+        units = {
+            "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4,
+            "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+            "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13,
+            "fourteen": 14, "fifteen": 15, "sixteen": 16,
+            "seventeen": 17, "eighteen": 18, "nineteen": 19,
+        }
+        tens = {
+            "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
+            "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90,
+        }
+
+        for i, w in enumerate(words):
+            if w in units:
+                return units[w]
+            if w in tens:
+                if i + 1 < len(words) and words[i + 1] in units and units[words[i + 1]] < 10:
+                    return tens[w] + units[words[i + 1]]
+                return tens[w]
+
+        return None
 
     def dispatch(self, text):
         """Execute the command matching the recognised text."""
