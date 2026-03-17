@@ -104,9 +104,14 @@ class MainController:
         self.ext_cmds = ExtendedCommands()
 
         # Voice controller
-        self.voice = VoiceController(
-            status_callback=lambda t: gui_signals.voice_detected.emit(t))
-        self.voice.dispatch = self._dispatch_voice
+        self.voice = None
+        try:
+            self.voice = VoiceController(
+                status_callback=lambda t: gui_signals.voice_detected.emit(t)
+            )
+            self.voice.dispatch = self._dispatch_voice
+        except Exception as e:
+            print(f"[Main] Voice controller unavailable: {e}")
 
         # Optional modules
         self.wake_word = (WakeWordDetector(
@@ -125,7 +130,7 @@ class MainController:
 
         # Feature flags
         self.gesture_on = True
-        self.voice_on   = True
+        self.voice_on   = self.voice is not None
         self.fatigue_on = False
         self.drawing_on = False
         self.vkb_on     = False
@@ -266,7 +271,8 @@ class MainController:
 
     def run_headless(self):
         self.running = True
-        self.voice.start()
+        if self.voice:
+            self.voice.start()
         if self.wake_word:
             self.wake_word.start()
         if self.drawing:
@@ -278,7 +284,7 @@ class MainController:
 
         while self.running:
             # Voice commands
-            if self.voice_on:
+            if self.voice_on and self.voice:
                 self.voice.process_pending()
 
             # Camera frame
@@ -305,6 +311,9 @@ class MainController:
             elif key == ord('g'):
                 self.gesture_on = not self.gesture_on
             elif key == ord('v'):
+                if not self.voice:
+                    print("[Main] Voice controller is unavailable on this system.")
+                    continue
                 self.voice_on = not self.voice_on
                 if self.voice_on: self.voice.start()
                 else:             self.voice.stop()
@@ -327,7 +336,8 @@ class MainController:
     def _shutdown(self):
         print("\n[Main] Shutting down...")
         self.gestures.release()
-        self.voice.stop()
+        if self.voice:
+            self.voice.stop()
         if self.wake_word: self.wake_word.stop()
         if self.drawing:   self.drawing.stop()
         if self.fatigue:   self.fatigue.release()
