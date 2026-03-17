@@ -6,6 +6,10 @@ import numpy as np
 import pyautogui
 import time
 from config import *
+from app_commands import AppCommands
+from app_commands_extended import ExtendedCommands
+from zone_controller import ZoneController
+from two_hand_gestures import TwoHandGestureDetector
 
 pyautogui.FAILSAFE = False  # Disable corner failsafe for uninterrupted control
 
@@ -35,7 +39,7 @@ class GestureController:
         if MP_SOLUTIONS_AVAILABLE:
             self.hands = mp_hands.Hands(
                 static_image_mode=False,
-                max_num_hands=MAX_NUM_HANDS,
+                max_num_hands=max(MAX_NUM_HANDS, 2),
                 min_detection_confidence=MIN_DETECTION_CONFIDENCE,
                 min_tracking_confidence=MIN_TRACKING_CONFIDENCE,
             )
@@ -56,6 +60,15 @@ class GestureController:
         self.gesture_start  = 0
         self.click_cooldown = 0
         self.scroll_cooldown = 0
+        self.command_cooldown = 0
+
+        # Extended action handlers
+        self.app_commands = AppCommands()
+        self.ext_commands = ExtendedCommands()
+
+        # Feature modules
+        self.zone_controller = ZoneController(enabled=False)
+        self.two_hand_detector = TwoHandGestureDetector()
 
         # FPS
         self.fps_time = time.time()
@@ -203,52 +216,85 @@ class GestureController:
 
     # ── Gesture actions ──────────────────────────────────────────────────────
 
-    def execute_gesture(self, gesture, lm_list):
-        """Execute the OS action mapped to the detected gesture."""
+    def _call_named_action(self, action_name):
+        fn = getattr(self.app_commands, action_name, None)
+        if fn is None:
+            fn = getattr(self.ext_commands, action_name, None)
+        if fn is not None:
+            fn()
+
+    def execute_gesture_action(self, action_name, gesture, lm_list):
+        """Execute an action function name resolved from gesture/profile/zone maps."""
         now = time.time()
 
-        if gesture == "index_up":
-            self.move_mouse(lm_list)
+        if not action_name:
+            return
 
-        elif gesture == "pinch" and now - self.click_cooldown > 0.6:
+        if action_name == "move_mouse":
+            self.move_mouse(lm_list)
+            return
+
+        if action_name == "left_click" and now - self.click_cooldown > 0.35:
+            pyautogui.click()
+            self.click_cooldown = now
+            return
+
+        if action_name == "right_click" and now - self.click_cooldown > 0.45:
             pyautogui.rightClick()
             self.click_cooldown = now
+            return
 
-        elif gesture == "ok_sign" and now - self.click_cooldown > 0.8:
+        if action_name == "double_click" and now - self.click_cooldown > 0.6:
             pyautogui.doubleClick()
             self.click_cooldown = now
+            return
 
-        elif gesture == "fist" and now - self.click_cooldown > 0.6:
-            pyautogui.rightClick()
-            self.click_cooldown = now
-
-        elif gesture == "two_fingers_up" and now - self.scroll_cooldown > 0.1:
+        if action_name == "scroll_up" and now - self.scroll_cooldown > 0.1:
             pyautogui.scroll(SCROLL_SPEED)
             self.scroll_cooldown = now
+            return
 
-        elif gesture == "three_fingers" and now - self.scroll_cooldown > 0.1:
+        if action_name == "scroll_down" and now - self.scroll_cooldown > 0.1:
             pyautogui.scroll(-SCROLL_SPEED)
             self.scroll_cooldown = now
+            return
 
-        elif gesture == "open_palm" and now - self.click_cooldown > 1.5:
+        if action_name == "take_screenshot" and now - self.click_cooldown > 1.2:
             pyautogui.screenshot().save("screenshot.png")
             self.click_cooldown = now
+            return
 
-        elif gesture == "thumb_up" and now - self.click_cooldown > 0.5:
+        if action_name == "volume_up" and now - self.click_cooldown > 0.35:
             pyautogui.press("volumeup")
             self.click_cooldown = now
+            return
 
-        elif gesture == "thumb_down" and now - self.click_cooldown > 0.5:
+        if action_name == "volume_down" and now - self.click_cooldown > 0.35:
             pyautogui.press("volumedown")
             self.click_cooldown = now
+            return
 
-        elif gesture == "peace_sign" and now - self.click_cooldown > 0.8:
-            pyautogui.press("right")   # Next slide in PPT
-            self.click_cooldown = now
+        if action_name == "next_slide" and now - self.command_cooldown > 0.6:
+            pyautogui.press("right")
+            self.command_cooldown = now
+            return
 
-        elif gesture == "pinky_up" and now - self.click_cooldown > 1.0:
-            pyautogui.hotkey("win", "down")   # Minimize window
-            self.click_cooldown = now
+        if action_name == "prev_slide" and now - self.command_cooldown > 0.6:
+            pyautogui.press("left")
+            self.command_cooldown = now
+            return
+
+        if action_name == "minimize_window" and now - self.command_cooldown > 0.8:
+            pyautogui.hotkey("win", "down")
+            self.command_cooldown = now
+            return
+
+        if now - self.command_cooldown > 0.3:
+            self._call_named_action(action_name)
+            self.command_cooldown = now
+
+    def toggle_zone_mode(self):
+        self.zone_controller.toggle()
 
     # ── Main processing loop ─────────────────────────────────────────────────
 
@@ -282,21 +328,47 @@ class GestureController:
 
         gesture = None
 
-        if results.multi_hand_landmarks:
-            for hand_lms in results.multi_hand_landmarks:
-                lm_list = hand_lms.landmark
+        active_zone = self.zone_controller.active_zone
 
-                # Draw skeleton overlay
-                if SHOW_LANDMARKS:
+        if results.multi_hand_landmarks:
+            # Draw all detected hands
+            if SHOW_LANDMARKS:
+                for hand_lms in results.multi_hand_landmarks:
                     mp_drawing.draw_landmarks(
                         frame, hand_lms, mp_hands.HAND_CONNECTIONS,
                         mp_styles.get_default_hand_landmarks_style(),
                         mp_styles.get_default_hand_connections_style(),
                     )
 
-                gesture = self.detect_gesture(lm_list)
-                if gesture:
-                    self.execute_gesture(gesture, lm_list)
+            # Two-hand features take priority when two hands are present
+            two_hand_gesture = None
+            if len(results.multi_hand_landmarks) >= 2 and results.multi_handedness:
+                two_hand_gesture = self.two_hand_detector.update(
+                    results.multi_hand_landmarks,
+                    results.multi_handedness,
+                )
+
+            # Use the first hand for single-hand gesture + zone routing
+            primary_lm = results.multi_hand_landmarks[0].landmark
+            ix, iy = self.get_landmark(primary_lm, INDEX_TIP)
+            nx = ix / max(CAMERA_WIDTH, 1)
+            ny = iy / max(CAMERA_HEIGHT, 1)
+            active_zone = self.zone_controller.get_zone(nx, ny)
+            self.zone_controller.active_zone = active_zone
+
+            single_gesture = self.detect_gesture(primary_lm)
+
+            if two_hand_gesture:
+                gesture = two_hand_gesture
+            elif single_gesture:
+                action_name = GESTURE_MAP.get(single_gesture)
+                action_name = self.zone_controller.get_action(
+                    active_zone, single_gesture, GESTURE_MAP
+                )
+                self.execute_gesture_action(action_name, single_gesture, primary_lm)
+                gesture = single_gesture
+
+        self.zone_controller.draw_zones(frame, active_zone=active_zone)
 
         # ── FPS counter ──────────────────────────────────────────
         if SHOW_FPS:

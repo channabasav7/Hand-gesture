@@ -223,6 +223,104 @@ hand_voice_controller/
 
 ---
 
+## How To Use Features
+
+### 1) Start in the recommended order
+
+1. Start headless first:
+```powershell
+..\.venv311\Scripts\python.exe .\main.py
+```
+2. Confirm camera window opens and you can see FPS + gesture text.
+3. Press `S` once to print the cheat sheet in terminal.
+4. Press `Q` to exit.
+5. Launch GUI mode when headless is stable:
+```powershell
+..\.venv311\Scripts\python.exe .\main.py --gui
+```
+
+### 2) Use core controls during runtime
+
+- `G` enables/disables hand gestures.
+- `V` enables/disables voice recognition.
+- `Z` enables/disables zone mode.
+- `D` enables/disables drawing overlay.
+- `K` opens/closes virtual keyboard overlay.
+- `F` enables/disables fatigue detection overlay.
+
+### 3) Gesture control workflow
+
+1. Keep one hand visible and centered.
+2. Move cursor with index finger (`index_up`).
+3. Use pinch for click, fist for right click, and two/three fingers for scrolling.
+4. Test presentation gestures (`peace_sign`, `three_fingers`) in PowerPoint.
+
+### 4) Voice command workflow
+
+1. Keep microphone as default input device in Windows.
+2. Speak short phrases like: `next slide`, `save document`, `volume up`.
+3. For modes, use commands like: `start dictation`, `start drawing`, `open keyboard`.
+4. If `V` is ON but commands do not execute, check the Troubleshooting section below.
+
+### 5) Zone mode workflow (`Z`)
+
+1. Press `Z` to turn zones ON.
+2. Move your hand into a zone area:
+	- Top = media
+	- Left = shortcuts/editing
+	- Center = default mouse/gesture behavior
+	- Right = slides
+	- Bottom = system actions
+3. Perform the same gesture in different zones to trigger different actions.
+
+### 6) Two-hand gestures workflow
+
+1. Show both hands in frame.
+2. Try both palms open (lock screen) and spread/together motions (zoom in/out).
+3. Try combo gesture: left fist + right pinch (copy), left fist + right fist (paste).
+
+### 7) Drawing overlay workflow
+
+1. Press `D` (or say `start drawing`).
+2. Move index finger to draw.
+3. Say `red pen`, `blue pen`, etc. to change color.
+4. Say `clear drawing` to erase.
+5. Press `D` again (or say `stop drawing`) to exit drawing mode.
+
+### 8) Virtual keyboard workflow
+
+1. Press `K` (or say `open keyboard`).
+2. Hover index finger over a key.
+3. Pinch to type the highlighted key.
+4. Use `⌨ CLOSE` key in overlay or toggle `K` to close.
+
+### 9) Profiles and app-aware behavior
+
+1. Open a target app (PowerPoint, browser, Word/Notepad).
+2. Wait a few seconds for auto-profile switching.
+3. Test gestures again and observe changed behavior per app context.
+4. You can also say profile commands like `presentation mode` and `browser mode`.
+
+### 10) Custom gesture training
+
+1. Run training:
+```powershell
+..\.venv311\Scripts\python.exe .\main.py --train
+```
+2. Record samples for each custom gesture and save/train model.
+3. Restart normal mode and test detection.
+
+### 11) First-day verification checklist
+
+- Cursor movement and click gestures work.
+- At least 3 voice commands execute successfully.
+- Zone mode (`Z`) changes gesture behavior by screen area.
+- Two-hand gesture triggers at least one action.
+- Drawing and virtual keyboard can be toggled and used.
+- App profile switching works in at least one target app.
+
+---
+
 ## Troubleshooting
 
 **PyAudio fails on Windows**

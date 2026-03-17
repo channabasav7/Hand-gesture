@@ -280,7 +280,7 @@ class MainController:
 
         self.tts.say("Controller started")
         print("[Main] Running. Keys: Q=quit  G=gesture  V=voice  "
-              "F=fatigue  D=drawing  K=keyboard  S=help")
+              "F=fatigue  D=drawing  K=keyboard  Z=zones  S=help")
 
         while self.running:
             # Voice commands
@@ -328,6 +328,8 @@ class MainController:
             elif key == ord('k'):
                 self.vkb_on = True
                 self.vkb.toggle()
+            elif key == ord('z'):
+                self.gestures.toggle_zone_mode()
             elif key == ord('s'):
                 self._print_help()
 
@@ -363,7 +365,7 @@ class MainController:
             "           'presentation mode' 'browser mode'",
             "           'open keyboard' 'take screenshot'",
             "KEYBOARD:  Q=quit  G=gesture  V=voice  F=fatigue",
-            "           D=drawing  K=virtual-keyboard  S=this help",
+            "           D=drawing  K=virtual-keyboard  Z=zones  S=this help",
         ]
         for l in lines:
             print(f"  {l}")
